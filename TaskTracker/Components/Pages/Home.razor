@@ -1,0 +1,41 @@
+@page "/"
+@rendermode InteractiveServer
+@inject TrackerService Tracker
+@inject ToastService Toast
+
+<PageTitle>Обзор — TeamFlow</PageTitle>
+<div class="page-header">
+    <div><div class="eyebrow">РАБОЧЕЕ ПРОСТРАНСТВО</div><h1>Обзор проекта</h1><p class="muted">Следите за ходом командной работы в одном месте.</p></div>
+    <div class="header-actions"><a class="btn primary" href="/tasks">＋ Новая задача</a></div>
+</div>
+<div class="cards">
+    <div class="card stat-card"><div class="stat-top"><span class="card-label">Активные проекты</span><span class="stat-icon blue">▣</span></div><div class="card-value">@stats.Projects</div><div class="card-foot">В работе команды</div></div>
+    <div class="card stat-card"><div class="stat-top"><span class="card-label">Всего задач</span><span class="stat-icon violet">☷</span></div><div class="card-value">@stats.Tasks</div><div class="card-foot">Во всех проектах</div></div>
+    <div class="card stat-card"><div class="stat-top"><span class="card-label">В процессе</span><span class="stat-icon orange">◷</span></div><div class="card-value">@stats.Active</div><div class="card-foot">Требуют внимания</div></div>
+    <div class="card stat-card"><div class="stat-top"><span class="card-label">Завершено</span><span class="stat-icon green">✓</span></div><div class="card-value">@stats.Done</div><div class="card-foot">Успешно выполнено</div></div>
+</div>
+<div class="panels">
+    <section class="panel">
+        <div class="section-head"><div><h2>Последние задачи</h2><p class="muted">Актуальные задачи команды</p></div><a href="/tasks">Все задачи →</a></div>
+        @if (tasks.Count == 0) { <div class="empty-state">Пока нет задач</div> }
+        else {
+            <div class="table-wrap flat"><table class="table"><thead><tr><th>Задача</th><th>Исполнитель</th><th>Статус</th><th>Срок</th></tr></thead><tbody>
+            @foreach (var task in tasks.Take(6)) { <tr><td><strong>@task.Title</strong><small class="cell-sub">@task.Project?.Name</small></td><td>@(task.Assignee?.FullName ?? "Не назначен")</td><td><span class="badge @task.Status.Css()">@task.Status.Title()</span></td><td>@(task.DueDate?.ToString("dd.MM.yyyy") ?? "—")</td></tr> }
+            </tbody></table></div>
+        }
+    </section>
+    <section class="panel">
+        <div class="section-head"><div><h2>Задачи по статусам</h2><p class="muted">Текущее распределение</p></div></div>
+        @foreach (var status in Enum.GetValues<WorkTaskStatus>()) {
+            var count = tasks.Count(x => x.Status == status);
+            var pct = tasks.Count == 0 ? 0 : count * 100.0 / tasks.Count;
+            <div class="progress-row"><div class="progress-label"><span>@status.Title()</span><strong>@count</strong></div><div class="bar"><div class="bar-fill @status.Css()" style="width:@pct.ToString("0.#", System.Globalization.CultureInfo.InvariantCulture)%"></div></div></div>
+        }
+        <div class="hint-box">Изменяйте статус задачи на странице «Задачи», чтобы обновлять прогресс проекта.</div>
+    </section>
+</div>
+@code {
+    private (int Projects, int Tasks, int Active, int Done) stats;
+    private List<WorkTask> tasks = new();
+    protected override async Task OnInitializedAsync() { stats = await Tracker.GetStatsAsync(); tasks = await Tracker.GetTasksAsync(); }
+}

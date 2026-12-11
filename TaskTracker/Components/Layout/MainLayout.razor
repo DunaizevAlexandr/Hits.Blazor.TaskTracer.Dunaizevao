@@ -1,0 +1,16 @@
+@inherits LayoutComponentBase
+<div class="app">
+    <aside class="sidebar">
+        <div class="brand"><span class="brand-mark">✓</span> TeamFlow</div>
+        <div class="nav-caption">РАБОЧЕЕ ПРОСТРАНСТВО</div>
+        <NavLink class="nav-item" href="/" Match="NavLinkMatch.All"><span class="ico">▦</span> Обзор</NavLink>
+        <NavLink class="nav-item" href="/tasks"><span class="ico">☷</span> Задачи</NavLink>
+        <NavLink class="nav-item" href="/projects"><span class="ico">▣</span> Проекты</NavLink>
+        <NavLink class="nav-item" href="/team"><span class="ico">♙</span> Команда</NavLink>
+        <div class="sidebar-bottom"><div class="avatar">АД</div><div><strong>Александр</strong><small>Рабочее пространство</small></div></div>
+    </aside>
+    <main class="content">
+        @Body
+    </main>
+    <Toasts />
+</div>

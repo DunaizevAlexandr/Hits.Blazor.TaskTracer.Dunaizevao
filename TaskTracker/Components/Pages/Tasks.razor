@@ -1,0 +1,61 @@
+@page "/tasks"
+@rendermode InteractiveServer
+@inject TrackerService Tracker
+@inject ToastService Toast
+
+<PageTitle>Задачи — TeamFlow</PageTitle>
+<div class="page-header"><div><div class="eyebrow">УПРАВЛЕНИЕ РАБОТОЙ</div><h1>Задачи</h1><p class="muted">Создавайте задачи, назначайте исполнителей и отслеживайте выполнение.</p></div><button class="btn primary" @onclick="NewTask">＋ Добавить задачу</button></div>
+@if (showForm) {
+    <section class="form">
+        <h2>@(editing.Id == 0 ? "Новая задача" : "Редактирование задачи")</h2>
+        <EditForm Model="editing" OnValidSubmit="SaveTask">
+            <DataAnnotationsValidator /><ValidationSummary />
+            <div class="grid">
+                <label class="wide">Название<InputText @bind-Value="editing.Title" /></label>
+                <label>Проект<InputSelect @bind-Value="editing.ProjectId"><option value="0">Выберите проект</option>@foreach(var p in projects){<option value="@p.Id">@p.Name</option>}</InputSelect></label>
+                <label>Исполнитель<InputSelect @bind-Value="editing.AssigneeId"><option value="">Не назначен</option>@foreach(var u in users){<option value="@u.Id">@u.FullName</option>}</InputSelect></label>
+                <label>Статус<InputSelect @bind-Value="editing.Status">@foreach(var s in Enum.GetValues<WorkTaskStatus>()){<option value="@s">@s.Title()</option>}</InputSelect></label>
+                <label>Приоритет<InputSelect @bind-Value="editing.Priority">@foreach(var p in Enum.GetValues<TaskPriority>()){<option value="@p">@p.Title()</option>}</InputSelect></label>
+                <label>Срок<InputDate @bind-Value="editing.DueDate" /></label>
+                <label class="wide">Описание<InputTextArea @bind-Value="editing.Description" /></label>
+            </div>
+            <div class="actions"><button class="btn primary" type="submit">Сохранить</button><button class="btn" type="button" @onclick="Cancel">Отмена</button></div>
+        </EditForm>
+    </section>
+}
+<div class="toolbar">
+    <input class="search" placeholder="Поиск по названию или описанию..." @bind="search" @bind:event="oninput" />
+    <select @bind="statusFilter"><option value="">Все статусы</option>@foreach(var s in Enum.GetValues<WorkTaskStatus>()){<option value="@s">@s.Title()</option>}</select>
+    <select @bind="projectFilter"><option value="0">Все проекты</option>@foreach(var p in projects){<option value="@p.Id">@p.Name</option>}</select>
+</div>
+<div class="table-wrap"><table class="table"><thead><tr><th>Задача</th><th>Проект</th><th>Исполнитель</th><th>Приоритет</th><th>Статус</th><th>Срок</th><th></th></tr></thead><tbody>
+@foreach(var t in Filtered) {
+<tr><td><strong>@t.Title</strong><small class="cell-sub">@t.Description</small><button class="link-button" @onclick="() => OpenComments(t.Id)">Комментарии (@t.Comments.Count)</button></td><td>@t.Project?.Name</td><td>@(t.Assignee?.FullName ?? "Не назначен")</td><td><span class="priority @PriorityCss(t.Priority)">@t.Priority.Title()</span></td><td><select class="status-select" value="@t.Status" @onchange="e => ChangeStatus(t.Id, e)">@foreach(var s in Enum.GetValues<WorkTaskStatus>()){<option value="@s">@s.Title()</option>}</select></td><td>@(t.DueDate?.ToString("dd.MM.yyyy") ?? "—")</td><td class="row-actions"><button class="btn small" @onclick="() => EditTask(t)">Изменить</button><button class="btn small danger" @onclick="() => DeleteTask(t.Id)">Удалить</button></td></tr>
+}
+</tbody></table></div>
+@if (commentTask is not null) {
+    <section class="form comments-panel">
+        <div class="section-head"><div><h2>Комментарии: @commentTask.Title</h2><p class="muted">Обсуждение задачи командой</p></div><button class="btn small" @onclick="() => commentTask = null">Закрыть</button></div>
+        @if(commentTask.Comments.Count == 0){<p class="muted">Комментариев пока нет.</p>}
+        @foreach(var c in commentTask.Comments.OrderByDescending(x => x.CreatedAt)){<div class="comment"><div class="comment-head"><strong>@c.Author?.FullName</strong><span class="muted">@c.CreatedAt.ToString("dd.MM.yyyy HH:mm")</span></div><p>@c.Text</p></div>}
+        <label>Новый комментарий<InputTextArea @bind-Value="commentText" /></label>
+        <div class="actions"><button class="btn primary" @onclick="AddComment">Добавить комментарий</button></div>
+    </section>
+}
+@code {
+    private List<WorkTask> tasks = new(); private List<Project> projects = new(); private List<TeamUser> users = new();
+    private WorkTask editing = new(); private bool showForm; private string search = ""; private string statusFilter = ""; private int projectFilter;
+    private WorkTask? commentTask; private string commentText = "";
+    private IEnumerable<WorkTask> Filtered => tasks.Where(t => (string.IsNullOrWhiteSpace(search) || t.Title.Contains(search, StringComparison.OrdinalIgnoreCase) || t.Description.Contains(search, StringComparison.OrdinalIgnoreCase)) && (string.IsNullOrEmpty(statusFilter) || t.Status.ToString() == statusFilter) && (projectFilter == 0 || t.ProjectId == projectFilter));
+    protected override async Task OnInitializedAsync(){ await Reload(); }
+    private async Task Reload(){ tasks=await Tracker.GetTasksAsync(); projects=await Tracker.GetProjectsAsync(); users=await Tracker.GetUsersAsync(); }
+    private void NewTask(){ editing=new WorkTask{DueDate=DateTime.Today.AddDays(7)}; showForm=true; }
+    private void EditTask(WorkTask t){ editing=new WorkTask{Id=t.Id,Title=t.Title,Description=t.Description,ProjectId=t.ProjectId,AssigneeId=t.AssigneeId,Status=t.Status,Priority=t.Priority,DueDate=t.DueDate}; showForm=true; }
+    private void Cancel()=>showForm=false;
+    private async Task SaveTask(){ if(editing.ProjectId<=0){Toast.Error("Выберите проект.");return;} await Tracker.SaveTaskAsync(editing); showForm=false; await Reload(); Toast.Success("Задача сохранена."); }
+    private async Task DeleteTask(int id){ await Tracker.DeleteTaskAsync(id); await Reload(); Toast.Success("Задача удалена."); }
+    private async Task ChangeStatus(int id, ChangeEventArgs e){ if(Enum.TryParse<WorkTaskStatus>(e.Value?.ToString(),out var status)){await Tracker.UpdateStatusAsync(id,status);await Reload();Toast.Success("Статус обновлён.");} }
+    private async Task OpenComments(int id){ commentTask=await Tracker.GetTaskAsync(id); commentText=""; }
+    private async Task AddComment(){ if(commentTask is null || string.IsNullOrWhiteSpace(commentText))return; var users=await Tracker.GetUsersAsync(); if(users.Count==0)return; await Tracker.AddCommentAsync(commentTask.Id,users[0].Id,commentText); commentTask=await Tracker.GetTaskAsync(commentTask.Id); commentText=""; Toast.Success("Комментарий добавлен."); }
+    private string PriorityCss(TaskPriority p)=>p switch{TaskPriority.Urgent=>"urgent",TaskPriority.High=>"high",TaskPriority.Low=>"low",_=>"normal"};
+}

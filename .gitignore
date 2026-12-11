@@ -1,0 +1,9 @@
+bin/
+obj/
+.vs/
+.vscode/
+*.user
+*.suo
+TaskTracker/App_Data/*.db
+TaskTracker/App_Data/*.db-shm
+TaskTracker/App_Data/*.db-wal
